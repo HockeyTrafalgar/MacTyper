@@ -1,11 +1,11 @@
 import Foundation
 import Security
 
-/// Minimal generic-password Keychain wrapper for the Gemini API key.
+/// Minimal generic-password Keychain wrapper for the OpenAI API key.
 /// Non-sandboxed app: plain file-based keychain item, no special entitlement.
 enum Keychain {
     private static let service = "com.timurvalishev.mactyper"
-    private static let account = "gemini-api-key"
+    private static let account = "openai-api-key"
 
     static func loadAPIKey() -> String? {
         let query: [String: Any] = [

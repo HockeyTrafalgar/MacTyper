@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Searchable multi-select dropdown for the Gemini language hints.
+/// Searchable multi-select dropdown for the transcription language hints.
 /// Persists as the same comma-separated BCP-47 string as before, so the
 /// session config code is untouched. Empty selection = auto-detect.
 struct LanguagePicker: View {

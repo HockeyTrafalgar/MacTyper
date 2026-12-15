@@ -24,7 +24,7 @@ mkdir -p "$OUT"
 
 xcodebuild -project $APP.xcodeproj -scheme $APP -configuration Release \
   -derivedDataPath build archive -archivePath "$OUT/$APP.xcarchive" \
-  ${SIGN_IDENTITY:+CODE_SIGN_IDENTITY="$SIGN_IDENTITY"} \
+  CODE_SIGN_IDENTITY="${SIGN_IDENTITY:--}" \
   CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="${TEAM_ID:-}"
 
 APP_PATH="$OUT/$APP.xcarchive/Products/Applications/$APP.app"

@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var mouse: MouseLongPressMonitor!
 
     private var settingsWindow: NSWindow?
+    private var historyWindow: NSWindow?
     private var tapRetryTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -27,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = StatusItemController()
         statusItem.onToggleDictation = { [weak self] in self?.controller.toggleFromMenu() }
         statusItem.onOpenSettings = { [weak self] in self?.showSettings() }
+        statusItem.onOpenHistory = { [weak self] in self?.showHistory() }
         controller.onStateChange = { [weak self] recording in
             self?.statusItem.setRecording(recording)
         }
@@ -52,6 +54,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in self?.controller.toggleFromMenu() }
         }
 
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.timurvalishev.mactyper.history"),
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.showHistory() }
+        }
+
+        // Debug/testing hook: select a capture mic by UID (the `object` of
+        // the notification), same path as the Settings picker.
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.timurvalishev.mactyper.setMic"),
+            object: nil, queue: .main
+        ) { [weak self] note in
+            let uid = note.object as? String ?? ""
+            Log.app.info("setMic via distributed notification: '\(uid, privacy: .public)'")
+            AppSettings.shared.microphoneUID = uid
+            self?.audio.preferredDeviceChanged()
+        }
+
         // Microphone: prompt from onboarding/launch, not mid-first-dictation.
         if !Permissions.microphoneGranted {
             Permissions.requestMicrophone { granted in
@@ -64,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Permissions.requestInputMonitoring()
         }
         audio.start()
+        AppSettings.shared.repairLoginItemPathIfNeeded()
 
         startInputMonitors()
 
@@ -117,6 +139,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 onAllPermissionsGranted: { [weak self] in
                     // Permissions may have just gone live — make sure the taps exist.
                     self?.startInputMonitors()
+                },
+                onMicrophoneChanged: { [weak self] in
+                    self?.audio.preferredDeviceChanged()
                 })
             let win = NSWindow(contentViewController: NSHostingController(rootView: view))
             win.title = "MacTyper Settings"
@@ -126,6 +151,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         settingsWindow?.center()
         settingsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func showHistory() {
+        if historyWindow == nil {
+            let win = NSWindow(contentViewController: NSHostingController(rootView: HistoryView()))
+            win.title = "Dictation History"
+            win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            win.setContentSize(NSSize(width: 560, height: 480))
+            win.isReleasedWhenClosed = false
+            if !win.setFrameUsingName("DictationHistory") { win.center() }
+            win.setFrameAutosaveName("DictationHistory")
+            historyWindow = win
+        }
+        historyWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 

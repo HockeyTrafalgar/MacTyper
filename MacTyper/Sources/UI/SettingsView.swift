@@ -1,6 +1,7 @@
 import SwiftUI
+import AppKit
 
-/// Settings window: Gemini API key (Keychain-backed), engine options,
+/// Settings window: OpenAI API key (Keychain-backed), engine options,
 /// triggers, HUD, and clipboard behavior.
 struct SettingsView: View {
     @ObservedObject var settings = AppSettings.shared
@@ -8,48 +9,61 @@ struct SettingsView: View {
     @State private var apiKeySaved = false
     @State private var validating = false
     @State private var validation: (ok: Bool, message: String)?
-    @State private var modelOptions: [String] = []
-    @State private var modelsLoading = false
+    @State private var inputDevices: [AudioInputDevice] = []
+    @State private var devicesListenerInstalled = false
 
     var onMouseTriggerChanged: () -> Void = {}
     var onAllPermissionsGranted: () -> Void = {}
+    var onMicrophoneChanged: () -> Void = {}
 
-    /// Fetched models plus the currently selected one (so the picker never
-    /// shows an empty selection, even offline or with no key).
-    private var allModelOptions: [String] {
-        var options = modelOptions
-        if !options.contains(settings.geminiModel) {
-            options.insert(settings.geminiModel, at: 0)
+    /// Connected input devices plus the saved selection (so the picker never
+    /// shows an empty selection when the chosen mic is unplugged).
+    private var allInputDevices: [AudioInputDevice] {
+        var devices = inputDevices
+        let saved = settings.microphoneUID
+        if !saved.isEmpty, !devices.contains(where: { $0.uid == saved }) {
+            devices.append(AudioInputDevice(uid: saved, name: "Disconnected microphone"))
         }
-        return options
+        return devices
     }
 
-    private func loadModels() async {
-        guard modelOptions.isEmpty, settings.apiKeyPresent else { return }
-        modelsLoading = true
-        let models = await ModelCatalog.fetchLiveModels(apiKey: settings.apiKey)
-        await MainActor.run {
-            modelOptions = models
-            modelsLoading = false
+    /// Known models plus the currently selected one (so the picker never
+    /// shows an empty selection if a custom value was stored).
+    private var allModelOptions: [String] {
+        var options = OpenAITranscriptionSession.models
+        if !options.contains(settings.transcriptionModel) {
+            options.append(settings.transcriptionModel)
         }
+        return options
     }
 
     var body: some View {
         Form {
             PermissionsSection(onAllGranted: onAllPermissionsGranted)
 
-            Section("Gemini API") {
+            Section {
+                VocabularyEditor(vocabulary: Binding(
+                    get: { settings.vocabulary },
+                    set: { settings.vocabulary = $0 }))
+            } header: {
+                Text("Custom Vocabulary")
+            } footer: {
+                Text("Terms the transcriber should spell exactly as written.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section("OpenAI API") {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("API key")
-                    TextField("", text: $apiKeyDraft, prompt: Text("AIza…"))
+                    TextField("", text: $apiKeyDraft, prompt: Text("sk-…"))
                         .labelsHidden()
                         .multilineTextAlignment(.leading)
                         .textFieldStyle(.roundedBorder)
                         .autocorrectionDisabled()
                         .font(.system(.callout, design: .monospaced))
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Link("Get a key at aistudio.google.com",
-                         destination: URL(string: "https://aistudio.google.com/apikey")!)
+                    Link("Get a key at platform.openai.com",
+                         destination: URL(string: "https://platform.openai.com/api-keys")!)
                         .font(.caption)
                 }
                 HStack {
@@ -60,7 +74,7 @@ struct SettingsView: View {
                         validating = true
                         validation = nil
                         Task {
-                            let result = await APIKeyValidator.validate(key)
+                            let result = await APIKeyValidator.validate(key, model: settings.transcriptionModel)
                             await MainActor.run {
                                 validation = result
                                 validating = false
@@ -85,25 +99,19 @@ struct SettingsView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("Model")
-                        if modelsLoading {
-                            ProgressView().controlSize(.mini)
-                        }
-                    }
+                    Text("Model")
                     Picker("", selection: Binding(
-                        get: { settings.geminiModel },
-                        set: { settings.geminiModel = $0 })) {
+                        get: { settings.transcriptionModel },
+                        set: { settings.transcriptionModel = $0 })) {
                         ForEach(allModelOptions, id: \.self) { model in
                             Text(model).tag(model)
                         }
                     }
                     .labelsHidden()
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("Live transcription models available to your API key.")
+                    Text("gpt-transcribe is the most accurate; the live preview still comes from gpt-live-transcribe. gpt-live-transcribe alone is slightly faster.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                .task { await loadModels() }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Languages")
                     LanguagePicker(selection: Binding(
@@ -112,29 +120,29 @@ struct SettingsView: View {
                     Text("Hinting the languages you actually speak improves recognition; none selected = auto-detect.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Custom vocabulary")
-                    TextEditor(text: Binding(
-                        get: { settings.vocabulary },
-                        set: { settings.vocabulary = $0 }))
-                        .font(.body)
-                        .multilineTextAlignment(.leading)
-                        .autocorrectionDisabled()
-                        .scrollContentBackground(.hidden)
-                        .padding(6)
-                        .frame(height: 104)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color(nsColor: .textBackgroundColor))
-                        )
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 6)
-                                .stroke(.quaternary)
-                        }
-                    Text("Comma-separated names and jargon.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            }
+
+            Section("General") {
+                Picker("Microphone", selection: Binding(
+                    get: { settings.microphoneUID },
+                    set: { settings.microphoneUID = $0; onMicrophoneChanged() })) {
+                    Text("System Default").tag("")
+                    ForEach(allInputDevices) { device in
+                        Text(device.name).tag(device.uid)
+                    }
                 }
+                .task {
+                    inputDevices = AudioDevices.inputDevices()
+                    if !devicesListenerInstalled {
+                        devicesListenerInstalled = true
+                        AudioDevices.addDevicesChangedListener {
+                            inputDevices = AudioDevices.inputDevices()
+                        }
+                    }
+                }
+                Toggle("Launch at login", isOn: Binding(
+                    get: { settings.launchAtLogin },
+                    set: { settings.launchAtLogin = $0 }))
             }
 
             Section("Triggers") {
@@ -174,11 +182,17 @@ struct SettingsView: View {
                     set: { settings.restoreClipboard = $0 }))
             }
 
-            Section("General") {
-                Toggle("Launch at login", isOn: Binding(
-                    get: { settings.launchAtLogin },
-                    set: { settings.launchAtLogin = $0 }))
+            Section("Diagnostics") {
+                Toggle("Keep recordings of recent dictations for debugging", isOn: Binding(
+                    get: { settings.keepDiagnostics },
+                    set: { settings.keepDiagnostics = $0 }))
+                Button("Show in Finder") {
+                    let dir = SessionRecorder.directory
+                    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(dir)
+                }
             }
+
         }
         .formStyle(.grouped)
         .frame(width: 560, height: 780)

@@ -8,7 +8,7 @@ enum Log {
     static let app = Logger(subsystem: "com.timurvalishev.mactyper", category: "app")
     static let input = Logger(subsystem: "com.timurvalishev.mactyper", category: "input")
     static let audio = Logger(subsystem: "com.timurvalishev.mactyper", category: "audio")
-    static let gemini = Logger(subsystem: "com.timurvalishev.mactyper", category: "gemini")
+    static let transcription = Logger(subsystem: "com.timurvalishev.mactyper", category: "transcription")
     static let hud = Logger(subsystem: "com.timurvalishev.mactyper", category: "hud")
     static let paste = Logger(subsystem: "com.timurvalishev.mactyper", category: "paste")
 }

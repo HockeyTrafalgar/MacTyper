@@ -7,6 +7,7 @@ final class StatusItemController {
     private let statusItem: NSStatusItem
     var onToggleDictation: (() -> Void)?
     var onOpenSettings: (() -> Void)?
+    var onOpenHistory: (() -> Void)?
 
     init() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -18,6 +19,9 @@ final class StatusItemController {
         menu.addItem(toggle)
         toggleItem = toggle
         menu.addItem(.separator())
+        let history = NSMenuItem(title: "History…", action: #selector(openHistory), keyEquivalent: "h")
+        history.target = self
+        menu.addItem(history)
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
@@ -48,4 +52,5 @@ final class StatusItemController {
 
     @objc private func toggleDictation() { onToggleDictation?() }
     @objc private func openSettings() { onOpenSettings?() }
+    @objc private func openHistory() { onOpenHistory?() }
 }

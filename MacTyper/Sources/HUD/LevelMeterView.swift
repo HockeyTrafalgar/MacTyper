@@ -10,8 +10,34 @@ final class LevelMeterView: NSView {
     private static let minH: CGFloat = 4.0
 
     private var level: CGFloat = 0
+    private var phase: CGFloat = 0
+    private var processingTimer: Timer?
+
+    /// Wave animation across the bars while the transcript is finalized —
+    /// replaces the mic level, which is silent after the trigger releases.
+    func startProcessing() {
+        guard processingTimer == nil else { return }
+        phase = 0
+        let timer = Timer(timeInterval: 1.0 / 30.0, target: self,
+                          selector: #selector(processingTick), userInfo: nil, repeats: true)
+        RunLoop.main.add(timer, forMode: .common)
+        processingTimer = timer
+    }
+
+    func stopProcessing() {
+        processingTimer?.invalidate()
+        processingTimer = nil
+        level = 0
+        needsDisplay = true
+    }
+
+    @objc private func processingTick() {
+        phase += 0.22
+        needsDisplay = true
+    }
 
     func setLevel(_ newLevel: Double) {
+        guard processingTimer == nil else { return }
         let lvl = CGFloat(max(0, min(1, newLevel)))
         // Skip redraws for imperceptible changes, but always honor a
         // return-to-zero so the meter settles.
@@ -26,8 +52,15 @@ final class LevelMeterView: NSView {
         let x0 = (bounds.width - totalW) / 2
         let cy = bounds.height / 2
         let maxH = bounds.height
+        let processing = processingTimer != nil
         for (i, weight) in Self.weights.enumerated() {
-            let lvl = level * weight
+            let lvl: CGFloat
+            if processing {
+                let wave = (sin(phase - CGFloat(i) * 0.85) + 1) / 2  // 0..1
+                lvl = weight * (0.25 + 0.55 * wave)
+            } else {
+                lvl = level * weight
+            }
             let h = Self.minH + lvl * (maxH - Self.minH)
             let x = x0 + CGFloat(i) * (Self.barW + Self.gap)
             let rect = NSRect(x: x, y: cy - h / 2, width: Self.barW, height: h)

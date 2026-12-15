@@ -2,11 +2,11 @@ import XCTest
 import AVFoundation
 @testable import MacTyper
 
-/// Exercises the mic → Gemini wire-format conversion (Float32 device rate →
-/// 16 kHz mono Int16) without a live microphone, using the same formats
+/// Exercises the mic → transcription wire-format conversion (Float32 device rate →
+/// 24 kHz mono Int16) without a live microphone, using the same formats
 /// AVAudioEngine's input node produces.
 final class AudioConversionTests: XCTestCase {
-    private let outFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000,
+    private let outFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: AudioCapture.wireSampleRate,
                                           channels: 1, interleaved: true)!
 
     private func sineBuffer(format: AVAudioFormat, frames: AVAudioFrameCount, hz: Double = 440) -> AVAudioPCMBuffer {
@@ -38,32 +38,32 @@ final class AudioConversionTests: XCTestCase {
     func testConvert48kMono() {
         let chunks = runConversion(inRate: 48000, channels: 1)
         let total = chunks.reduce(0) { $0 + $1.count }
-        // 1 s of audio → ~16000 samples → ~32000 bytes (resampler latency
+        // 1 s of audio → ~24000 samples → ~48000 bytes (resampler latency
         // may hold back a few hundred frames).
-        XCTAssertGreaterThan(total, 28000, "conversion produced almost no data: \(total) bytes")
+        XCTAssertGreaterThan(total, 42000, "conversion produced almost no data: \(total) bytes")
         XCTAssertFalse(chunks.contains { $0.isEmpty })
     }
 
     func testConvert44_1kMono() {
         let total = runConversion(inRate: 44100, channels: 1).reduce(0) { $0 + $1.count }
-        XCTAssertGreaterThan(total, 28000)
+        XCTAssertGreaterThan(total, 42000)
     }
 
     func testConvert48kStereo() {
         let total = runConversion(inRate: 48000, channels: 2).reduce(0) { $0 + $1.count }
-        XCTAssertGreaterThan(total, 28000)
+        XCTAssertGreaterThan(total, 42000)
     }
 
-    func testConvert16kMonoPassthroughRate() {
+    func testConvert16kMonoUpsample() {
         let total = runConversion(inRate: 16000, channels: 1).reduce(0) { $0 + $1.count }
-        XCTAssertGreaterThan(total, 28000)
+        XCTAssertGreaterThan(total, 42000)
     }
 
     func testConvert192kStereo() {
         // The user's real interface: 192 kHz 2 ch (12:1 resample ratio).
         let chunks = runConversion(inRate: 192000, channels: 2)
         let total = chunks.reduce(0) { $0 + $1.count }
-        XCTAssertGreaterThan(total, 28000, "192k conversion produced almost no data: \(total) bytes over \(chunks.count) chunks")
+        XCTAssertGreaterThan(total, 42000, "192k conversion produced almost no data: \(total) bytes over \(chunks.count) chunks")
         XCTAssertFalse(chunks.contains { $0.isEmpty })
     }
 

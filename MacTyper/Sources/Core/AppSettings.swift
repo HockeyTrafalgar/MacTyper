@@ -2,7 +2,7 @@ import Foundation
 import Combine
 import ServiceManagement
 
-/// UserDefaults-backed settings. The Gemini API key lives in the Keychain,
+/// UserDefaults-backed settings. The OpenAI API key lives in the Keychain,
 /// not here — `apiKey` proxies to it.
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
@@ -12,10 +12,10 @@ final class AppSettings: ObservableObject {
     // Register defaults once so first launch behaves.
     private init() {
         d.register(defaults: [
-            "geminiModel": "gemini-3.5-transcribe-live",
+            "transcriptionModel": OpenAITranscriptionSession.defaultModel,
             "languageHints": "",
             "vocabulary": "",
-            "finishTimeoutS": 6.0,
+            "finishTimeoutS": 10.0,
             "mouseTriggerEnabled": true,
             "mouseHoldMs": 700,
             "mouseMoveThresholdPx": 5.0,
@@ -24,6 +24,8 @@ final class AppSettings: ObservableObject {
             "levelMeterEnabled": true,
             "restoreClipboard": true,
             "clipboardRestoreDelayS": 1.0,
+            "microphoneUID": "",
+            "keepDiagnostics": true,
         ])
         apiKeyPresent = Keychain.loadAPIKey() != nil
     }
@@ -39,9 +41,9 @@ final class AppSettings: ObservableObject {
         }
     }
 
-    var geminiModel: String {
-        get { d.string(forKey: "geminiModel") ?? "gemini-3.5-transcribe-live" }
-        set { d.set(newValue, forKey: "geminiModel"); objectWillChange.send() }
+    var transcriptionModel: String {
+        get { d.string(forKey: "transcriptionModel") ?? OpenAITranscriptionSession.defaultModel }
+        set { d.set(newValue, forKey: "transcriptionModel"); objectWillChange.send() }
     }
 
     /// Comma-separated BCP-47 hints, e.g. "en-US,ru-RU". Empty = auto-detect.
@@ -62,6 +64,12 @@ final class AppSettings: ObservableObject {
 
     var vocabularyList: [String] {
         vocabulary.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// CoreAudio device UID of the capture microphone. Empty = system default.
+    var microphoneUID: String {
+        get { d.string(forKey: "microphoneUID") ?? "" }
+        set { d.set(newValue, forKey: "microphoneUID"); objectWillChange.send() }
     }
 
     var finishTimeoutS: Double {
@@ -105,9 +113,37 @@ final class AppSettings: ObservableObject {
         set { d.set(newValue, forKey: "restoreClipboard"); objectWillChange.send() }
     }
 
+    /// Save each session's audio + server timeline locally (Diagnostics
+    /// folder, last 30 sessions) so a dictation with missing words can be
+    /// replayed and debugged.
+    var keepDiagnostics: Bool {
+        get { d.bool(forKey: "keepDiagnostics") }
+        set { d.set(newValue, forKey: "keepDiagnostics"); objectWillChange.send() }
+    }
+
     var clipboardRestoreDelayS: Double {
         get { d.double(forKey: "clipboardRestoreDelayS") }
         set { d.set(newValue, forKey: "clipboardRestoreDelayS"); objectWillChange.send() }
+    }
+
+    /// SMAppService registers *this* bundle's path. A Debug build run from
+    /// Xcode with the toggle on silently becomes the login item; then that
+    /// stale build is what greets the user after every reboot. Whenever a
+    /// non-Debug build starts with launch-at-login enabled, re-register so
+    /// the login item points at the copy actually in use.
+    func repairLoginItemPathIfNeeded() {
+        guard launchAtLogin else { return }
+        let path = Bundle.main.bundlePath
+        guard !path.contains("/Debug/") else {
+            Log.app.info("launch-at-login left untouched for Debug build at \(path, privacy: .public)")
+            return
+        }
+        do {
+            try SMAppService.mainApp.register()
+            Log.app.info("launch-at-login re-registered to \(path, privacy: .public)")
+        } catch {
+            Log.app.error("launch-at-login re-register failed: \(error.localizedDescription)")
+        }
     }
 
     var launchAtLogin: Bool {

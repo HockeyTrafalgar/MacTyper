@@ -134,6 +134,7 @@ final class OverlayController {
         }
         positionNearCursor()
         currentText = ""
+        meter?.stopProcessing()
         meter?.setLevel(0)
         render(status, placeholder: true)
         panel.orderFrontRegardless()
@@ -141,6 +142,7 @@ final class OverlayController {
 
     func hide() {
         panel.orderOut(nil)
+        meter?.stopProcessing()
         currentText = ""
     }
 
@@ -155,18 +157,24 @@ final class OverlayController {
         }
     }
 
-    /// Shown the instant the trigger releases, while Gemini finishes.
+    /// Called the instant the trigger releases, while transcription finishes.
+    /// The transcript preview stays intact; the level meter switches to a
+    /// wave animation so the user still sees activity.
     func setProcessing() {
         guard settings.overlayEnabled else { return }
-        currentText = ""
-        meter?.setLevel(0)
-        render("Processing…", placeholder: true)
+        meter?.startProcessing()
+        // No preview yet (short utterance) — show a neutral placeholder
+        // instead of a stale "Listening…".
+        if currentText.isEmpty {
+            render("…", placeholder: true)
+        }
     }
 
     func showError(_ message: String, autoHideAfter seconds: Double = 2.5) {
         guard settings.overlayEnabled else { return }
         if !panel.isVisible { positionNearCursor(); panel.orderFrontRegardless() }
         currentText = ""
+        meter?.stopProcessing()
         meter?.setLevel(0)
         render(message, placeholder: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
@@ -201,7 +209,8 @@ final class OverlayController {
     private func resizeToFit(_ text: String) {
         let topPad = (restingH - lineH) / 2
         let botPad = topPad
-        let needed = topPad + measureTextHeight(text) + botPad
+        let textH = measureTextHeight(text)
+        let needed = topPad + textH + botPad
         let newH = max(restingH, min(maxH, needed)).rounded()
 
         let old = panel.frame
@@ -227,7 +236,11 @@ final class OverlayController {
         }
 
         // Label spans top-pad to bottom-pad; first line at the frame top.
-        let labelH = max(lineH, newH - topPad - botPad)
+        // Once the text outgrows the max panel height, pin the label's
+        // BOTTOM edge instead so the newest line stays visible — earlier
+        // lines scroll off above the panel top (clipped by the window).
+        let visibleH = max(lineH, newH - topPad - botPad)
+        let labelH = max(visibleH, textH)
         label.frame = NSRect(x: textX, y: botPad, width: textMaxW, height: labelH)
     }
 
