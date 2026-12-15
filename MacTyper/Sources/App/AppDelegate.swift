@@ -172,6 +172,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         hotkeys?.stop()
         mouse?.stop()
+        MediaPauser.shared.resumeNowIfPaused()
     }
 }
 

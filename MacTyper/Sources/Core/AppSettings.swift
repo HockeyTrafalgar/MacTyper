@@ -26,6 +26,7 @@ final class AppSettings: ObservableObject {
             "clipboardRestoreDelayS": 1.0,
             "microphoneUID": "",
             "keepDiagnostics": true,
+            "pauseMediaWhileDictating": true,
         ])
         apiKeyPresent = Keychain.loadAPIKey() != nil
     }
@@ -119,6 +120,12 @@ final class AppSettings: ObservableObject {
     var keepDiagnostics: Bool {
         get { d.bool(forKey: "keepDiagnostics") }
         set { d.set(newValue, forKey: "keepDiagnostics"); objectWillChange.send() }
+    }
+
+    /// Pause music/videos playing on the Mac while dictating; resume after.
+    var pauseMediaWhileDictating: Bool {
+        get { d.bool(forKey: "pauseMediaWhileDictating") }
+        set { d.set(newValue, forKey: "pauseMediaWhileDictating"); objectWillChange.send() }
     }
 
     var clipboardRestoreDelayS: Double {

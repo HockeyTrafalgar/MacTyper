@@ -144,6 +144,7 @@ final class DictationController {
         quietS = 0
         Task { await s.connect() }
         audio.beginSession()
+        MediaPauser.shared.dictationStarted()
         overlay.show(status: "Listening…")
         onStateChange?(true)
     }
@@ -244,6 +245,7 @@ final class DictationController {
         run.stopRequestedAt = Date()
         overlay.setProcessing()
         onStateChange?(false)
+        MediaPauser.shared.dictationEnded()
         Log.app.info("✅ dictation stop — finishing")
 
         guard let session else {
@@ -320,6 +322,7 @@ final class DictationController {
         latched = false
         audio.endSession()
         onStateChange?(false)
+        MediaPauser.shared.dictationEnded()
         if let session {
             self.session = nil
             Task { await session.abort() }

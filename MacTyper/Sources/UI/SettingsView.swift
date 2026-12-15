@@ -140,6 +140,9 @@ struct SettingsView: View {
                         }
                     }
                 }
+                Toggle("Pause music while dictating", isOn: Binding(
+                    get: { settings.pauseMediaWhileDictating },
+                    set: { settings.pauseMediaWhileDictating = $0 }))
                 Toggle("Launch at login", isOn: Binding(
                     get: { settings.launchAtLogin },
                     set: { settings.launchAtLogin = $0 }))
