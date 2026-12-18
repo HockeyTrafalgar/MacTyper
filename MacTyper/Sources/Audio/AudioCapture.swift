@@ -42,8 +42,8 @@ final class AudioCapture {
     private let queue = DispatchQueue(label: "com.timurvalishev.mactyper.audio")
     /// Unit-surgery queue: the only place the audio unit is created/stopped/started.
     private let engineQueue = DispatchQueue(label: "com.timurvalishev.mactyper.audio.engine")
-    /// Wire format for the transcription API: OpenAI Realtime transcription
-    /// accepts only 24 kHz mono 16-bit LE PCM.
+    /// Wire format for the transcription API: 24 kHz mono 16-bit LE PCM
+    /// (ElevenLabs realtime `pcm_24000`).
     static let wireSampleRate = 24000.0
     static let wireBytesPerSecond = 48000.0
     private let outFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: AudioCapture.wireSampleRate,

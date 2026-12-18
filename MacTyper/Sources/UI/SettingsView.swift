@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Settings window: OpenAI API key (Keychain-backed), engine options,
+/// Settings window: ElevenLabs API key (Keychain-backed), engine options,
 /// triggers, HUD, and clipboard behavior.
 struct SettingsView: View {
     @ObservedObject var settings = AppSettings.shared
@@ -30,7 +30,7 @@ struct SettingsView: View {
     /// Known models plus the currently selected one (so the picker never
     /// shows an empty selection if a custom value was stored).
     private var allModelOptions: [String] {
-        var options = OpenAITranscriptionSession.models
+        var options = ElevenLabsTranscriptionSession.models
         if !options.contains(settings.transcriptionModel) {
             options.append(settings.transcriptionModel)
         }
@@ -52,18 +52,18 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
-            Section("OpenAI API") {
+            Section("ElevenLabs API") {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("API key")
-                    TextField("", text: $apiKeyDraft, prompt: Text("sk-…"))
+                    TextField("", text: $apiKeyDraft, prompt: Text("sk_…"))
                         .labelsHidden()
                         .multilineTextAlignment(.leading)
                         .textFieldStyle(.roundedBorder)
                         .autocorrectionDisabled()
                         .font(.system(.callout, design: .monospaced))
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Link("Get a key at platform.openai.com",
-                         destination: URL(string: "https://platform.openai.com/api-keys")!)
+                    Link("Get a key at elevenlabs.io",
+                         destination: URL(string: "https://elevenlabs.io/app/settings/api-keys")!)
                         .font(.caption)
                 }
                 HStack {
@@ -109,7 +109,7 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("gpt-transcribe is the most accurate; the live preview still comes from gpt-live-transcribe. gpt-live-transcribe alone is slightly faster.")
+                    Text("scribe_v3_live is the most accurate; scribe_v2_realtime is the previous generation.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 VStack(alignment: .leading, spacing: 4) {

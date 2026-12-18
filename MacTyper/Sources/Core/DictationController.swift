@@ -44,13 +44,13 @@ final class DictationController {
     private var state: State = .idle
     private var latched = false
     private var cancelled = false
-    private var session: DictationTranscriber?
+    private var session: ElevenLabsTranscriptionSession?
     private var run = Run()
     /// After a release, keep routing audio to the finishing session for
     /// `releaseTailS`: the last ~100–250 ms of speech is still in flight
     /// when the trigger fires, and clipping it cuts the final word — a
     /// truncated sentence the model then tends to drop entirely.
-    private var releaseTail: (session: DictationTranscriber, until: Date)?
+    private var releaseTail: (session: ElevenLabsTranscriptionSession, until: Date)?
     private static let releaseTailS: TimeInterval = 0.35
 
     // Long-dictation session rotation. One committed turn can come back
@@ -125,8 +125,8 @@ final class DictationController {
         }
         let apiKey = settings.apiKey
         guard !apiKey.isEmpty else {
-            Log.app.warning("start blocked: no OpenAI API key configured")
-            overlay.showError("Set your OpenAI API key in MacTyper Settings")
+            Log.app.warning("start blocked: no ElevenLabs API key configured")
+            overlay.showError("Set your ElevenLabs API key in MacTyper Settings")
             NotificationCenter.default.post(name: .macTyperNeedsAPIKey, object: nil)
             return
         }
@@ -149,19 +149,17 @@ final class DictationController {
         onStateChange?(true)
     }
 
-    private func makeSession(apiKey: String, run: Run) -> DictationTranscriber {
-        let languages = OpenAITranscriptionSession.isoLanguages(fromHints: settings.languageHintList)
-        var config = OpenAITranscriptionSession.Config(
+    private func makeSession(apiKey: String, run: Run) -> ElevenLabsTranscriptionSession {
+        let config = ElevenLabsTranscriptionSession.Config(
             apiKey: apiKey,
             model: settings.transcriptionModel,
-            languages: languages,
+            languages: ElevenLabsTranscriptionSession.isoLanguages(fromHints: settings.languageHintList),
             keywords: settings.vocabularyList,
             finishTimeoutS: settings.finishTimeoutS)
-        config.prompt = OpenAITranscriptionSession.prompt(forLanguages: languages)
         run.sessionsStarted += 1
         let recorder = settings.keepDiagnostics
             ? SessionRecorder(dictationID: run.dictationID, part: run.sessionsStarted) : nil
-        return DictationTranscriber(config: config, onInterim: { preview in
+        return ElevenLabsTranscriptionSession(config: config, onInterim: { preview in
             Task { @MainActor in
                 guard let self = DictationControllerShared.instance,
                       self.run === run else { return }
@@ -394,8 +392,9 @@ final class DictationController {
         let lower = raw.lowercased()
         if lower.contains("api key") || lower.contains("api_key") || lower.contains("unauthenticated")
             || lower.contains("permission") || lower.contains("403") || lower.contains("401")
-            || lower.contains("incorrect api key") || lower.contains("invalid_api_key") {
-            return "check your OpenAI API key in Settings"
+            || lower.contains("incorrect api key") || lower.contains("invalid_api_key")
+            || lower.contains("auth_error") || lower.contains("unauthorized") {
+            return "check your ElevenLabs API key in Settings"
         }
         if lower.contains("offline") || lower.contains("not connected") || lower.contains("network") {
             return "no internet connection"

@@ -1,11 +1,12 @@
 import Foundation
 import Security
 
-/// Minimal generic-password Keychain wrapper for the OpenAI API key.
+/// Minimal generic-password Keychain wrapper for the ElevenLabs API key.
+/// (The old OpenAI key, account "openai-api-key", is left in place.)
 /// Non-sandboxed app: plain file-based keychain item, no special entitlement.
 enum Keychain {
     private static let service = "com.timurvalishev.mactyper"
-    private static let account = "openai-api-key"
+    private static let account = "elevenlabs-api-key"
 
     static func loadAPIKey() -> String? {
         let query: [String: Any] = [

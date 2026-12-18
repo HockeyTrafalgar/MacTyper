@@ -2,7 +2,7 @@ import Foundation
 import Combine
 import ServiceManagement
 
-/// UserDefaults-backed settings. The OpenAI API key lives in the Keychain,
+/// UserDefaults-backed settings. The ElevenLabs API key lives in the Keychain,
 /// not here — `apiKey` proxies to it.
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
@@ -12,7 +12,7 @@ final class AppSettings: ObservableObject {
     // Register defaults once so first launch behaves.
     private init() {
         d.register(defaults: [
-            "transcriptionModel": OpenAITranscriptionSession.defaultModel,
+            "elevenLabsModel": ElevenLabsTranscriptionSession.defaultModel,
             "languageHints": "",
             "vocabulary": "",
             "finishTimeoutS": 10.0,
@@ -43,8 +43,8 @@ final class AppSettings: ObservableObject {
     }
 
     var transcriptionModel: String {
-        get { d.string(forKey: "transcriptionModel") ?? OpenAITranscriptionSession.defaultModel }
-        set { d.set(newValue, forKey: "transcriptionModel"); objectWillChange.send() }
+        get { d.string(forKey: "elevenLabsModel") ?? ElevenLabsTranscriptionSession.defaultModel }
+        set { d.set(newValue, forKey: "elevenLabsModel"); objectWillChange.send() }
     }
 
     /// Comma-separated BCP-47 hints, e.g. "en-US,ru-RU". Empty = auto-detect.

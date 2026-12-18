@@ -1,7 +1,7 @@
 # MacTyper
 
-Native macOS hold-to-talk dictation, powered by OpenAI's realtime
-transcription (**gpt-transcribe**, with a **gpt-live-transcribe** live preview). Hold a trigger, speak, release — your words are
+Native macOS hold-to-talk dictation, powered by ElevenLabs' realtime
+transcription (**Scribe v3 Live**). Hold a trigger, speak, release — your words are
 typed into whatever text field has focus. A small glass HUD near the caret
 previews the transcript live while you talk.
 
@@ -34,16 +34,17 @@ drags are left alone.
    - **Input Monitoring** — the key/mouse triggers
    If triggers don't react after granting Input Monitoring, quit and reopen
    MacTyper once.
-3. Open **Settings…** from the menu-bar mic icon and paste your OpenAI API
-   key (get one at [platform.openai.com/api-keys](https://platform.openai.com/api-keys)).
+3. Open **Settings…** from the menu-bar mic icon and paste your ElevenLabs
+   API key (get one at [elevenlabs.io/app/settings/api-keys](https://elevenlabs.io/app/settings/api-keys);
+   it needs Speech to Text access).
    The key is stored in your Keychain.
 
 ## Notes
 
-- Transcription runs on OpenAI's servers — an internet connection is
-  required. The pasted text comes from `gpt-transcribe` (most accurate);
-  the overlay preview streams from `gpt-live-transcribe` in parallel.
-  `gpt-live-transcribe` alone is selectable in Settings.
+- Transcription runs on ElevenLabs' servers — an internet connection is
+  required. One `scribe_v3_live` session streams the live overlay preview
+  and produces the pasted text; filler words ("uh", "um") are dropped.
+  `scribe_v2_realtime` is selectable in Settings.
 - The transcript is delivered by copying it to the clipboard and sending
   ⌘V; your previous clipboard contents are restored ~1 s later (can be
   disabled in Settings).
