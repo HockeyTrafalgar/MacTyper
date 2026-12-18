@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Log.app.info("MacTyper starting")
         Permissions.logStatus()
+        MediaPauser.restoreVolumeAfterCrash()
 
         overlay = OverlayController()
         audio = AudioCapture()
